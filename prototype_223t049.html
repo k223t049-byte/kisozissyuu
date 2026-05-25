@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Me Too プロトタイプ アプリ版 v10 (絵文字排除・ミニマル版)</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { 
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: #cbd5e0;
+    display: flex; justify-content: center; align-items: flex-start;
+    gap: 40px; padding: 40px 20px; flex-wrap: wrap;
+}
+
+/* デバイスの共通フレーム */
+.device {
+    background: #fff; border: 12px solid #18181B; border-radius: 40px;
+    overflow: hidden; display: flex; flex-direction: column;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.15); position: relative; flex-shrink: 0;
+}
+.device-student { width: 375px; height: 812px; }
+.device-teacher { width: 450px; height: 812px; background: #FAFAFA; border-radius: 24px; border-width: 8px; }
+
+/* ヘッダー */
+.ph {
+    padding: 20px 20px 15px; background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px); border-bottom: 1px solid #E5E7EB;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 10;
+}
+.ph-title { font-size: 18px; font-weight: 700; color: #18181B; }
+.ph-sub { font-size: 12px; color: #6B7280; margin-top: 2px; }
+
+.pb { padding: 20px; flex: 1; overflow-y: auto; overflow-x: hidden; }
+.role-tag { font-size: 11px; font-weight: 600; color: #6B7280; text-transform: uppercase; margin-bottom: 16px; display: inline-block; background: #F3F4F6; padding: 4px 8px; border-radius: 6px; }
+
+/* 学生側のUI */
+.empty-state { text-align: center; color: #9CA3AF; font-size: 13px; padding: 30px 10px; }
+.q-textarea { width: 100%; border: 1.5px solid #E5E7EB; border-radius: 12px; padding: 12px 14px; font-size: 14px; color: #18181B; background: #fff; resize: none; outline: none; line-height: 1.5; transition: border-color .2s; }
+.q-textarea:focus { border-color: #3182ce; }
+.post-btn { margin-top: 10px; width: 100%; background: #18181B; color: #fff; border: none; border-radius: 12px; padding: 12px; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity .2s; }
+.post-btn:active { opacity: .7; }
+.divider { height: 1px; background: #E5E7EB; margin: 24px 0; }
+
+.q-card {
+    background: #fff; border: 1.5px solid #E5E7EB; border-radius: 16px;
+    padding: 16px; margin-bottom: 12px; position: relative; overflow: hidden;
+    transition: all 0.4s ease;
+}
+.q-card.hot { border-color: #3182ce; background: #E0F2FE; box-shadow: 0 6px 16px rgba(49, 130, 206, 0.2); }
+.q-text { font-size: 14px; color: #18181B; line-height: 1.6; margin-bottom: 12px; position: relative; z-index: 2;}
+.q-card.hot .q-text { font-weight: 600; color: #0369A1; }
+.q-row { display: flex; align-items: center; gap: 10px; position: relative; z-index: 2;}
+.mb { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid #E5E7EB; border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600; color: #4B5563; background: #fff; cursor: pointer; transition: all .2s; }
+.mb:hover { background: #F3F4F6; }
+.mb.on { background: #3182ce; color: #fff; border-color: #3182ce; }
+.mb:active { transform: scale(.95); }
+.mc { font-size: 14px; font-weight: 600; color: #18181B; }
+.hot-tag { margin-left: auto; font-size: 11px; font-weight: 600; color: #3182ce; background: #DBEAFE; padding: 4px 10px; border-radius: 999px; display: none; }
+.q-card.hot .hot-tag { display: inline-block; }
+.ripple { position: absolute; border-radius: 50%; background: rgba(49, 130, 206, 0.3); transform: scale(0); pointer-events: none; z-index: 1; }
+@keyframes ripple-anim { to { transform: scale(4); opacity: 0; } }
+
+/* スライダー */
+.sl-wrap { margin-bottom: 20px; background: #F9FAFB; padding: 12px; border-radius: 12px; }
+.sl-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.sl-name { font-size: 13px; font-weight: 600; color: #4B5563; }
+.sl-val { font-size: 13px; font-weight: 700; color: #3182ce; }
+input[type=range] { width: 100%; accent-color: #3182ce; margin-bottom: 6px; }
+.sl-ends { display: flex; justify-content: space-between; font-size: 11px; color: #9CA3AF; font-weight: 500;}
+
+/* 先生側のUI */
+.end-class-btn { background: #EF4444; color: white; border: none; padding: 6px 12px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; transition: background 0.2s;}
+.end-class-btn:hover { background: #DC2626; }
+
+.teacher-status { background: #18181B; color: #fff; border-radius: 12px; padding: 16px; margin-bottom: 24px; display: flex; justify-content: space-around; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+.t-status-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.t-status-label { font-size: 11px; color: #9CA3AF; font-weight: 600; }
+.t-status-val { font-size: 15px; font-weight: 700; color: #fff; }
+
+.tq-list { flex: 1; }
+.tq-row-container { 
+    margin-bottom: 16px; 
+    touch-action: pan-y; 
+    user-select: none;
+    cursor: grab;
+    background: #FAFAFA;
+}
+.tq-row-container:active { cursor: grabbing; }
+
+.tq-row { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; }
+.tq-rank { font-size: 14px; font-weight: 700; color: #9CA3AF; width: 20px; flex-shrink: 0; padding-top: 2px; text-align: center;}
+.tq-text { font-size: 14px; font-weight: 500; color: #18181B; line-height: 1.5; flex: 1; }
+.tq-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+.tq-count { text-align: right; }
+.tq-num { font-size: 18px; font-weight: 700; color: #3182ce; }
+.tq-sub { font-size: 11px; font-weight: 600; color: #6B7280; }
+.tq-bar { height: 6px; background: #E5E7EB; border-radius: 999px; overflow: hidden; margin-left: 32px;}
+.tq-bar-fill { height: 100%; background: #3182ce; border-radius: 999px; transition: width .5s ease-out; }
+.swipe-hint { font-size: 11px; color: #9CA3AF; text-align: center; margin-bottom: 15px; display: none;}
+
+/* レポート画面 (授業終了後) */
+.summary-view { display: none; animation: fadeIn 0.5s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.summary-card { background: #fff; border: 1.5px solid #E5E7EB; border-radius: 12px; padding: 16px; margin-bottom: 16px; transition: all 0.3s ease; }
+.summary-title { font-size: 14px; font-weight: bold; color: #18181B; margin-bottom: 12px; border-bottom: 2px solid #F3F4F6; padding-bottom: 8px;}
+.summary-list { list-style: none; padding: 0; }
+.summary-list-item { font-size: 13px; color: #4B5563; padding: 12px 0; border-bottom: 1px dashed #E5E7EB; display: flex; flex-direction: column; gap: 8px; }
+.summary-list-item:last-child { border-bottom: none; }
+.summary-item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.summary-badge { background: #DBEAFE; color: #3182ce; padding: 2px 8px; border-radius: 12px; font-weight: bold; font-size: 11px; white-space: nowrap; }
+.unresolved-badge { background: #FEE2E2; color: #DC2626; }
+
+/* 授業後の回答エリア */
+.reply-action-btn { background: #18181B; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; align-self: flex-end; transition: opacity 0.2s; }
+.reply-action-btn:hover { opacity: 0.8; }
+.reply-form { display: none; margin-top: 8px; gap: 8px; flex-direction: column; }
+.reply-input { width: 100%; border: 1px solid #E5E7EB; border-radius: 6px; padding: 8px; font-size: 12px; outline: none; }
+.reply-input:focus { border-color: #3182ce; }
+.reply-submit { background: #3182ce; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; align-self: flex-end; }
+
+</style>
+</head>
+<body>
+
+<div class="device device-student">
+    <div class="ph">
+        <div><div class="ph-title">Me Too</div><div class="ph-sub">匿名で授業に参加中</div></div>
+        <span style="font-size:12px; font-weight:600; color:#6B7280;">34名参加</span>
+    </div>
+    <div class="pb">
+        <div class="role-tag">学生用UI</div>
+        <textarea class="q-textarea" id="sInput" rows="2" placeholder="ここがわからない、質問を入力..."></textarea>
+        <button class="post-btn" onclick="postQ()">質問を投げる</button>
+        <div class="divider"></div>
+        <div id="qList">
+            <div id="student-empty" class="empty-state">まだ質問はありません。<br>わからない事があれば投稿してみましょう。</div>
+        </div>
+        <div class="divider"></div>
+        <div class="sl-wrap">
+            <div class="sl-header">
+                <span class="sl-name">いまの理解度</span>
+                <span class="sl-val" id="uVal">まあわかる</span>
+            </div>
+            <input type="range" min="0" max="4" value="2" step="1" oninput="updateU(this.value)">
+            <div class="sl-ends"><span>全くわからない</span><span>完全理解</span></div>
+        </div>
+        <div class="sl-wrap">
+            <div class="sl-header">
+                <span class="sl-name">授業スピード</span>
+                <span class="sl-val" id="spVal">ちょうど良い</span>
+            </div>
+            <input type="range" min="0" max="4" value="2" step="1" oninput="updateSp(this.value)">
+            <div class="sl-ends"><span>遅すぎる</span><span>速すぎる</span></div>
+        </div>
+    </div>
+</div>
+
+<div class="device device-teacher">
+    <div class="ph">
+        <div><div class="ph-title">ダッシュボード</div><div class="ph-sub">Me too（共感）ログ</div></div>
+        <button class="end-class-btn" id="end-btn" onclick="endClass()">授業終了</button>
+    </div>
+    
+    <div class="pb">
+        <div class="role-tag">先生用UI</div>
+        
+        <div id="active-view">
+            <div class="teacher-status">
+                <div class="t-status-col">
+                    <span class="t-status-label">クラスの理解度平均</span>
+                    <span class="t-status-val" id="t-uVal">まあわかる</span>
+                </div>
+                <div class="t-status-col">
+                    <span class="t-status-label">現在の授業スピード</span>
+                    <span class="t-status-val" id="t-spVal">ちょうど良い</span>
+                </div>
+            </div>
+
+            <div class="swipe-hint" id="swipe-hint">質問を右にスワイプして授業中に回答済みにする</div>
+
+            <div class="tq-list" id="tqList">
+                 <div id="teacher-empty" class="empty-state">現在、学生からの質問はありません。</div>
+            </div>
+        </div>
+
+        <div id="summary-view" class="summary-view">
+            <div class="summary-card" style="text-align:center; background:#18181B; color:white;">
+                <h2 style="margin-bottom: 5px;">授業お疲れ様でした</h2>
+                <p style="font-size: 13px; color:#9CA3AF;">本日の質問・共感レポート</p>
+            </div>
+
+            <div class="summary-card" style="border-color:#EF4444;" id="unresolved-card">
+                <div class="summary-title" style="color:#DC2626;">[ 未回答の質問 ]</div>
+                <ul class="summary-list" id="sum-unresolved">
+                    </ul>
+            </div>
+
+            <div class="summary-card">
+                <div class="summary-title">[ 回答済みの質問 ]</div>
+                <ul class="summary-list" id="sum-resolved">
+                    </ul>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+// --- スライダーロジック ---
+const uL=['全くわからない','あまりわからない','まあわかる','だいたいわかる','完全理解'];
+const spL=['遅すぎる','やや遅い','ちょうど良い','やや速い','速すぎる'];
+
+function updateU(v){
+    const text = uL[v];
+    document.getElementById('uVal').textContent = text;
+    document.getElementById('t-uVal').textContent = text;
+}
+function updateSp(v){
+    const text = spL[v];
+    document.getElementById('spVal').textContent = text;
+    document.getElementById('t-spVal').textContent = text;
+}
+
+// --- データ管理 ---
+let questionIdCounter = 0;
+let questions = []; 
+let resolvedQuestions = []; // 回答済みの質問
+let meTooStates = {}; 
+
+function checkEmptyStates() {
+    const studentEmpty = document.getElementById('student-empty');
+    const teacherEmpty = document.getElementById('teacher-empty');
+    const swipeHint = document.getElementById('swipe-hint');
+    
+    if (questions.length === 0) {
+        studentEmpty.style.display = 'block';
+        teacherEmpty.style.display = 'block';
+        swipeHint.style.display = 'none';
+    } else {
+        studentEmpty.style.display = 'none';
+        teacherEmpty.style.display = 'none';
+        swipeHint.style.display = 'block'; 
+    }
+}
+
+// --- レンダリング ---
+function renderStudentList() {
+    const qList = document.getElementById('qList');
+    qList.querySelectorAll('.q-card').forEach(card => card.remove());
+    checkEmptyStates();
+
+    questions.forEach(q => {
+        const isHot = q.count > 0;
+        const isMetooed = meTooStates[q.id] ? 'on' : '';
+        const html = `
+            <div class="q-card ${isHot ? 'hot' : ''}" id="s-card-${q.id}">
+                <div class="q-text">${q.text}</div>
+                <div class="q-row">
+                    <button class="mb ${isMetooed}" id="mb-${q.id}" onclick="toggleMeToo('${q.id}', event)">
+                        Me too
+                    </button>
+                    <span class="mc" id="mc-${q.id}">${q.count}</span>
+                    ${isHot ? '<span class="hot-tag">急上昇</span>' : ''}
+                </div>
+            </div>
+        `;
+        qList.insertAdjacentHTML('beforeend', html);
+    });
+}
+
+function renderTeacherList() {
+    const tqList = document.getElementById('tqList');
+    tqList.querySelectorAll('.tq-row-container').forEach(row => row.remove());
+    checkEmptyStates();
+
+    if(questions.length === 0) return;
+
+    const sorted = [...questions].sort((a,b) => b.count - a.count);
+    const maxCount = Math.max(...sorted.map(q => q.count), 1);
+
+    sorted.forEach((q, index) => {
+        const width = Math.round((q.count / maxCount) * 100);
+        const html = `
+            <div class="tq-row-container" id="t-card-${q.id}">
+                <div class="tq-row">
+                    <span class="tq-rank">${index + 1}</span>
+                    <span class="tq-text">${q.text}</span>
+                    <div class="tq-right">
+                        <div class="tq-count"><span class="tq-num">${q.count}</span> <span class="tq-sub">Me too</span></div>
+                    </div>
+                </div>
+                <div class="tq-bar"><div class="tq-bar-fill" style="width:${width}%"></div></div>
+            </div>
+        `;
+        tqList.insertAdjacentHTML('beforeend', html);
+        bindSwipeEvents(document.getElementById(`t-card-${q.id}`), q.id);
+    });
+}
+
+// --- スワイプ機能の実装 ---
+function bindSwipeEvents(el, id) {
+    let startX = 0;
+    let isDragging = false;
+
+    el.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        startX = e.clientX;
+        el.setPointerCapture(e.pointerId);
+        el.style.transition = 'none'; 
+    });
+
+    el.addEventListener('pointermove', (e) => {
+        if(!isDragging) return;
+        const dx = e.clientX - startX;
+        if(dx > 0) { 
+            el.style.transform = `translateX(${dx}px)`;
+            el.style.opacity = Math.max(1 - (dx / 250), 0);
+        }
+    });
+
+    el.addEventListener('pointerup', (e) => {
+        if(!isDragging) return;
+        isDragging = false;
+        el.releasePointerCapture(e.pointerId);
+        
+        const dx = e.clientX - startX;
+        el.style.transition = 'all 0.3s ease'; 
+
+        if(dx > 120) { 
+            el.style.transform = 'translateX(300px)';
+            el.style.opacity = '0';
+            setTimeout(() => markAsDone(id), 300);
+        } else {
+            el.style.transform = 'translateX(0)';
+            el.style.opacity = '1';
+        }
+    });
+}
+
+// --- 解決済み処理（授業中スワイプ用） ---
+function markAsDone(id) {
+    const targetQ = questions.find(q => q.id === id);
+    if(targetQ) {
+        resolvedQuestions.push(targetQ); 
+    }
+
+    const sCard = document.getElementById(`s-card-${id}`);
+    if (sCard) {
+        sCard.style.opacity = '0';
+        sCard.style.transform = 'scale(0.95)';
+    }
+
+    setTimeout(() => {
+        questions = questions.filter(q => q.id !== id);
+        renderStudentList();
+        renderTeacherList();
+    }, 400); 
+}
+
+// --- Me Tooロジック ---
+function toggleMeToo(id, event) {
+    const qIndex = questions.findIndex(q => q.id === id);
+    if(qIndex === -1) return;
+    
+    const card = document.getElementById(`s-card-${id}`);
+    
+    if(meTooStates[id]) {
+        meTooStates[id] = false;
+        questions[qIndex].count--;
+    } else {
+        meTooStates[id] = true;
+        questions[qIndex].count++;
+        
+        const rect = card.getBoundingClientRect();
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        triggerRipple(card, x, y); 
+    }
+    renderStudentList();
+    renderTeacherList();
+}
+
+function triggerRipple(card, x, y) {
+    const ripple = document.createElement('div');
+    ripple.className = 'ripple';
+    const rect = card.getBoundingClientRect();
+    const maxDim = Math.max(rect.width, rect.height);
+    ripple.style.width = ripple.style.height = `${maxDim * 2}px`; 
+    ripple.style.left = `${x - maxDim}px`;
+    ripple.style.top = `${y - maxDim}px`;
+    card.appendChild(ripple);
+    ripple.style.animation = 'ripple-anim 1s ease-out'; 
+    setTimeout(() => ripple.remove(), 1000); 
+}
+
+function postQ() {
+    const inp = document.getElementById('sInput');
+    const text = inp.value.trim();
+    if(!text) return;
+    
+    const newId = 'q-' + questionIdCounter++;
+    questions.push({ id: newId, text: text, count: 0 });
+    meTooStates[newId] = false;
+    
+    inp.value = '';
+    renderStudentList();
+    renderTeacherList();
+}
+
+// --- 授業終了（レポート画面への切り替えとレンダリング） ---
+function endClass() {
+    document.getElementById('active-view').style.display = 'none';
+    document.getElementById('end-btn').style.display = 'none';
+    document.getElementById('summary-view').style.display = 'block';
+    
+    renderReportLists();
+}
+
+// レポート画面のリスト描画
+function renderReportLists() {
+    // 回答済みリストの生成
+    const resolvedUl = document.getElementById('sum-resolved');
+    if (resolvedQuestions.length > 0) {
+        resolvedUl.innerHTML = resolvedQuestions.map(q => `
+            <li class="summary-list-item">
+                <div class="summary-item-top">
+                    <span>${q.text}</span>
+                    <span class="summary-badge">${q.count} Me Too</span>
+                </div>
+                ${q.replyText ? `<div style="font-size:12px; color:#3182ce; background:#F0F9FF; padding:8px; border-radius:6px;">・ 回答: ${q.replyText}</div>` : ''}
+            </li>
+        `).join('');
+    } else {
+        resolvedUl.innerHTML = '<li class="summary-list-item" style="color:#9CA3AF; border-bottom:none;">回答済みの質問はありませんでした</li>';
+    }
+
+    // 未回答リストの生成
+    const unresolvedUl = document.getElementById('sum-unresolved');
+    if (questions.length > 0) {
+        unresolvedUl.innerHTML = questions.map(q => `
+            <li class="summary-list-item" id="unresolved-item-${q.id}">
+                <div class="summary-item-top">
+                    <span>${q.text}</span>
+                    <span class="summary-badge unresolved-badge">${q.count} Me Too</span>
+                </div>
+                <button class="reply-action-btn" onclick="toggleReplyForm('${q.id}')">回答する</button>
+                <div class="reply-form" id="reply-form-${q.id}">
+                    <input type="text" class="reply-input" id="reply-input-${q.id}" placeholder="補足や回答を入力...">
+                    <button class="reply-submit" onclick="submitReply('${q.id}')">送信して完了</button>
+                </div>
+            </li>
+        `).join('');
+    } else {
+        unresolvedUl.innerHTML = '<li class="summary-list-item" style="color:#9CA3AF; border-bottom:none;">未回答の質問はありません</li>';
+    }
+}
+
+// 授業後の「回答する」ボタンのトグル
+function toggleReplyForm(id) {
+    const form = document.getElementById(`reply-form-${id}`);
+    if (form.style.display === 'flex') {
+        form.style.display = 'none';
+    } else {
+        form.style.display = 'flex';
+        document.getElementById(`reply-input-${id}`).focus();
+    }
+}
+
+// 授業後の回答送信処理
+function submitReply(id) {
+    const inputEl = document.getElementById(`reply-input-${id}`);
+    const replyText = inputEl.value.trim();
+    
+    const targetQ = questions.find(q => q.id === id);
+    if(targetQ) {
+        // 回答テキストを保存して解決済みリストへ移動
+        if(replyText) targetQ.replyText = replyText;
+        resolvedQuestions.push(targetQ); 
+        questions = questions.filter(q => q.id !== id);
+        
+        // リストを再描画
+        renderReportLists();
+    }
+}
+
+// 初期描画
+renderStudentList();
+renderTeacherList();
+</script>
+
+</body>
+</html>
